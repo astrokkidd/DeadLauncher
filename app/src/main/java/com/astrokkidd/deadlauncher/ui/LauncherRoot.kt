@@ -78,7 +78,7 @@ fun LauncherRoot(homeEvents: Flow<Unit>) {
 
         Box(Modifier.fillMaxSize().background(t.bg)) {
             Column(Modifier.fillMaxSize().stableSystemBarsPadding().imePadding()) {
-                HorizontalPager(state = pager, modifier = Modifier.weight(1f)) { page ->
+                HorizontalPager(state = pager, modifier = Modifier.weight(1f), userScrollEnabled = false) { page ->
                     when (page) {
                         0 -> HomeScreen(onNavigate = { page ->
                             scope.launch {

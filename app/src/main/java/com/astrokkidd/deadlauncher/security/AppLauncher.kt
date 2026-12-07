@@ -73,11 +73,17 @@ object AppLauncher {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pkg = intent.`package`
             ?: context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-        if (pkg != null && AppGuard.isGuarded(context, pkg)) {
+        // Only real apps are gated, as in AppLockService. When several apps could handle the intent
+        // this resolves to Android's own chooser ("android"), which must not be locked; the app
+        // picked from it is still gated by the service if it is locked.
+        val launchable = pkg != null && LauncherApp.instance.apps.apps.value.any { it.packageName == pkg }
+        if (launchable && AppGuard.isGuarded(context, pkg!!)) {
             LockActivity.start(context, pkg, component = null, needPassword = AppGuard.isHidden(pkg), fromService = false, then = intent)
             return true
         }
-        return runCatching { context.startActivity(intent) }.isSuccess
+        return runCatching { context.startActivity(intent) }
+            .onFailure { android.util.Log.w("AppLauncher", "could not start $intent", it) }
+            .isSuccess
     }
 
     fun start(context: Context, component: ComponentName, user: UserHandle = Process.myUserHandle()) {

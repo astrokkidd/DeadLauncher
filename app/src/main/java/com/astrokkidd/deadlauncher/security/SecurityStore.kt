@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.AlarmClock
+import com.astrokkidd.deadlauncher.data.WeatherApp
+import com.astrokkidd.deadlauncher.data.ClockApp
 import android.provider.CalendarContract
 import android.util.Base64
 import androidx.core.content.edit
@@ -52,9 +54,14 @@ class SecurityStore(context: Context) {
     }
 
     init {
-        // First run: apps the home screen opens directly (clock, calendar) start unlocked.
-        if (!prefs.contains(K_UNLOCKED)) {
-            prefs.edit(commit = true) { putStringSet(K_UNLOCKED, homeScreenApps(context)) }
+        // Apps the home screen opens directly (clock, calendar, weather) start unlocked.
+        // On upgrade the home screen's apps are added back (never removed), so they open freely.
+        if (prefs.getInt(K_SEED_VERSION, 0) < SEED_VERSION) {
+            val next = (prefs.getStringSet(K_UNLOCKED, null)?.toSet() ?: emptySet()) + homeScreenApps(context)
+            prefs.edit(commit = true) {
+                putStringSet(K_UNLOCKED, next)
+                putInt(K_SEED_VERSION, SEED_VERSION)
+            }
         }
     }
 
@@ -117,6 +124,8 @@ class SecurityStore(context: Context) {
         const val K_MASTER = "master_hash"
         const val K_FULL_LOCK = "full_lock"
         const val K_UNLOCKED = "unlocked_pkgs"
+        const val K_SEED_VERSION = "home_apps_seed"
+        const val SEED_VERSION = 4
         const val K_HIDDEN = "hidden_pkgs"
         const val K_DELAY = "delay_seconds"
         const val K_PHRASE = "require_phrase"
@@ -127,16 +136,24 @@ class SecurityStore(context: Context) {
         const val K_OLD_SCRAMBLE = "scramble"
     }
 }
-/** Packages behind the home screen's own shortcuts: the clock (alarms) and the calendar. */
+/** Packages behind the home screen's own shortcuts: the clock, the calendar and the weather app. */
 fun homeScreenApps(context: Context): Set<String> {
     val pm = context.packageManager
-    val intents = listOf(
-        Intent(AlarmClock.ACTION_SHOW_ALARMS),
-        Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()),
-    )
-    return intents.mapNotNull { i ->
-        pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-    }.filter { it != "android" }.toSet()
+    val clock = ClockApp.find(context)
+    return (listOfNotNull(clock) + calendarApps(context) + listOfNotNull(WeatherApp.find(context)))
+        .filter { it != "android" }.toSet()
+}
+
+/** Every calendar app, not just the default: a phone often has both its maker's and Google's. */
+fun calendarApps(context: Context): Set<String> {
+    val pm = context.packageManager
+    val view = Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build())
+    val category = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+    return listOf(view, category)
+        .flatMap { pm.queryIntentActivities(it, PackageManager.MATCH_ALL) }
+        .map { it.activityInfo.packageName }
+        .filter { it != "android" }
+        .toSet()
 }
 
 private object Secrets {

@@ -48,6 +48,8 @@ import com.astrokkidd.deadlauncher.data.CalendarRepository
 import com.astrokkidd.deadlauncher.data.HomeWidget
 import com.astrokkidd.deadlauncher.data.LauncherSettings
 import com.astrokkidd.deadlauncher.data.WeatherCodes
+import com.astrokkidd.deadlauncher.data.WeatherApp
+import com.astrokkidd.deadlauncher.data.ClockApp
 import com.astrokkidd.deadlauncher.security.AppLauncher
 import com.astrokkidd.deadlauncher.ui.components.BlinkCursor
 import com.astrokkidd.deadlauncher.ui.components.TButton
@@ -155,7 +157,7 @@ private fun ClockPanel(settings: LauncherSettings) {
     TPanel(
         "SYS.CLOCK",
         Modifier.clickable {
-            AppLauncher.startGuarded(context, Intent(AlarmClock.ACTION_SHOW_ALARMS))
+            ClockApp.open(context)
         },
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -180,6 +182,7 @@ private fun ClockPanel(settings: LauncherSettings) {
 @Composable
 private fun WeatherPanel(settings: LauncherSettings) {
     val app = LauncherApp.instance
+    val context = LocalContext.current
     val t = LocalTerminal.current
     val state by app.weather.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -203,9 +206,12 @@ private fun WeatherPanel(settings: LauncherSettings) {
 
     TPanel(
         "WEATHER :: $place",
-        Modifier.clickable {
-            if (lat != null && lon != null) scope.launch { app.weather.refresh(lat, lon, force = true) }
-        },
+        Modifier.terminalRow(
+            onClick = { WeatherApp.open(context) },
+            onLongClick = {
+                if (lat != null && lon != null) scope.launch { app.weather.refresh(lat, lon, force = true) }
+            },
+        ),
     ) {
         val w = state.data
         when {
@@ -232,7 +238,7 @@ private fun WeatherPanel(settings: LauncherSettings) {
                 val synced = Instant.ofEpochMilli(w.fetchedAt).atZone(ZoneId.systemDefault())
                     .format(DateTimeFormatter.ofPattern(if (settings.use24h) "HH:mm" else "h:mma"))
                 TText(
-                    "LAST SYNC $synced" + (if (state.loading) " ..." else "") + (state.error?.let { " // $it" } ?: ""),
+                    "LAST SYNC $synced" + (if (state.loading) " ..." else " :: HOLD TO SYNC") + (state.error?.let { " // $it" } ?: ""),
                     size = 16.sp,
                     color = t.faint,
                 )
@@ -267,7 +273,7 @@ private fun CalendarPanel(settings: LauncherSettings) {
         }
     }
 
-    TPanel("CALENDAR") {
+    TPanel("CALENDAR", Modifier.clickable { CalendarRepository.openCalendarApp(context) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TText("<<", modifier = Modifier.clickable { month = month.minusMonths(1) }.padding(horizontal = 8.dp, vertical = 4.dp))
             TText(
@@ -276,8 +282,8 @@ private fun CalendarPanel(settings: LauncherSettings) {
                 modifier = Modifier
                     .weight(1f)
                     .terminalRow(
-                        onClick = { month = YearMonth.now() },
-                        onLongClick = { CalendarRepository.openCalendarApp(context) },
+                        onClick = { CalendarRepository.openCalendarApp(context) },
+                        onLongClick = { month = YearMonth.now() },
                     ),
             )
             TText(">>", modifier = Modifier.clickable { month = month.plusMonths(1) }.padding(horizontal = 8.dp, vertical = 4.dp))
