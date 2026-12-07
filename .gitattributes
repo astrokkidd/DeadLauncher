@@ -1,0 +1,14 @@
+# Normalise text to LF in the repo; check out natively.
+* text=auto
+
+# The Unix wrapper must keep LF or it breaks on macOS/Linux; the Windows one needs CRLF.
+gradlew text eol=lf
+*.sh    text eol=lf
+*.bat   text eol=crlf
+
+# Binaries
+*.jar   binary
+*.png   binary
+*.webp  binary
+*.ttf   binary
+*.otf   binary
