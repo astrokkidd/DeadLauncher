@@ -27,9 +27,13 @@ data class SecurityState(
     val unlocked: Set<String> = emptySet(),
     /** Apps removed from the drawer, reachable only via the vault (admin mode + game). */
     val hidden: Set<String> = emptySet(),
-    /** Forced wait before the game starts. */
+    /** Friction, part 1: a forced wait of [delaySeconds]. */
+    val waitEnabled: Boolean = true,
     val delaySeconds: Int = 10,
+    /** Friction, part 2: type a confession. */
     val requirePhrase: Boolean = false,
+    /** Friction, part 3: the alignment game (the vault always plays it). */
+    val requireGame: Boolean = true,
     val failedAttempts: Int = 0,
     val lockoutUntil: Long = 0L,
 )
@@ -84,7 +88,9 @@ class SecurityStore(context: Context) {
     }
 
     fun setDelay(seconds: Int) = write { putInt(K_DELAY, seconds) }
+    fun setWaitEnabled(on: Boolean) = write { putBoolean(K_WAIT, on) }
     fun setRequirePhrase(on: Boolean) = write { putBoolean(K_PHRASE, on) }
+    fun setRequireGame(on: Boolean) = write { putBoolean(K_GAME, on) }
 
     // --- attempts / lockout ---
     fun lockoutRemainingMs(): Long = max(0L, prefs.getLong(K_LOCKOUT, 0L) - System.currentTimeMillis())
@@ -114,8 +120,11 @@ class SecurityStore(context: Context) {
         fullLock = prefs.getBoolean(K_FULL_LOCK, true),
         unlocked = prefs.getStringSet(K_UNLOCKED, null)?.toSet() ?: emptySet(),
         hidden = prefs.getStringSet(K_HIDDEN, null)?.toSet() ?: emptySet(),
-        delaySeconds = prefs.getInt(K_DELAY, 10),
+        // Before the toggle existed, a 0s wait meant "off".
+        waitEnabled = prefs.getBoolean(K_WAIT, prefs.getInt(K_DELAY, 10) > 0),
+        delaySeconds = prefs.getInt(K_DELAY, 10).takeIf { it > 0 } ?: 10,
         requirePhrase = prefs.getBoolean(K_PHRASE, false),
+        requireGame = prefs.getBoolean(K_GAME, true),
         failedAttempts = prefs.getInt(K_FAILS, 0),
         lockoutUntil = prefs.getLong(K_LOCKOUT, 0L),
     )
@@ -129,6 +138,8 @@ class SecurityStore(context: Context) {
         const val K_HIDDEN = "hidden_pkgs"
         const val K_DELAY = "delay_seconds"
         const val K_PHRASE = "require_phrase"
+        const val K_WAIT = "wait_enabled"
+        const val K_GAME = "require_game"
         const val K_FAILS = "failed_attempts"
         const val K_LOCKOUT = "lockout_until"
         const val K_OLD_PIN = "pin_hash"

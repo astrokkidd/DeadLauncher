@@ -127,12 +127,12 @@ fun CalendarSection(settings: LauncherSettings) {
         }
     }
 
-    TPanel("CALENDAR") {
+    SettingsPanel("CALENDAR") {
         TToggle("SHOW UPCOMING EVENTS", settings.showEvents) { v -> store.update { it.copy(showEvents = v) } }
         TText("> CALENDAR ACCESS: ${if (granted) "GRANTED" else "DENIED"}", color = if (granted) t.dim else t.alert)
         if (!granted) {
             TButton("GRANT ACCESS") { permissions.launch(CAL_PERMISSIONS) }
-            return@TPanel
+            return@SettingsPanel
         }
 
         TLabel("CALENDARS :: TAP TO SHOW / HIDE ON HOME")

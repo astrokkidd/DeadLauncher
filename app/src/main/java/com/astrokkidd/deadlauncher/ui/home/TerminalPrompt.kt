@@ -11,7 +11,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.astrokkidd.deadlauncher.LauncherApp
 import com.astrokkidd.deadlauncher.data.AppInfo
+import com.astrokkidd.deadlauncher.data.Contact
+import com.astrokkidd.deadlauncher.data.Contacts
+import kotlinx.coroutines.launch
 import com.astrokkidd.deadlauncher.security.AppLauncher
 import com.astrokkidd.deadlauncher.ui.components.BlinkCursor
 import com.astrokkidd.deadlauncher.ui.components.TText
@@ -66,6 +74,7 @@ private object Session {
 private val HELP = """
     COMMANDS
       ./<app>    run an app
+      call <who> phone a contact or number (./call)
       ls         app list
       sys        settings
       fav        list favorites
@@ -93,6 +102,17 @@ private fun matchApps(apps: List<AppInfo>, query: String): List<AppInfo> {
     return apps.filter { norm(it.label).contains(q) }
 }
 
+/** For `call <who>` and `./call <who>`: what follows the command (maybe empty), or null for other commands. */
+private fun callQuery(line: String): String? {
+    val l = line.trimStart()
+    val lower = l.lowercase(Locale.ROOT)
+    for (p in listOf("./call", "call")) {
+        if (lower == p) return ""
+        if (lower.startsWith("$p ")) return l.drop(p.length).trim()
+    }
+    return null
+}
+
 /**
  * The HOME prompt: a small shell. Runs apps with `./name`, switches screens with `ls` and
  * `sys`, and explains itself with `--help`.
@@ -115,8 +135,27 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
     val apps = remember(allApps, security.hidden) {
         allApps.filter { it.packageName !in security.hidden }.distinctBy { it.packageName }
     }
+    val scope = rememberCoroutineScope()
+
+    // ---- call <who> ----
+    var contacts by remember { mutableStateOf<List<Contact>?>(null) }
+    var pendingCall by remember { mutableStateOf<String?>(null) }
+    var permissionReplies by remember { mutableIntStateOf(0) }
+    var askedPermission by remember { mutableStateOf(false) }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionReplies++
+    }
+    val callInput = callQuery(input)
+    LaunchedEffect(callInput != null) {
+        if (callInput != null && contacts == null && Contacts.canRead(context)) contacts = Contacts.all(context)
+    }
+    val contactSuggestions = remember(callInput, contacts) {
+        if (callInput.isNullOrBlank() || Contacts.isNumber(callInput)) emptyList()
+        else Contacts.match(contacts.orEmpty(), callInput).take(5)
+    }
+
     val suggestions = remember(input, apps) {
-        if (input.startsWith("./") && input.length > 2) matchApps(apps, input.drop(2)).take(5) else emptyList()
+        if (callInput == null && input.startsWith("./") && input.length > 2) matchApps(apps, input.drop(2)).take(5) else emptyList()
     }
 
     // Keep the prompt in view while typing (the keyboard shrinks the screen).
@@ -137,6 +176,60 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
         AppLauncher.launch(context, a)
     }
 
+    fun dial(name: String, number: String) {
+        Session.print("dialing $name  $number")
+        if (!Contacts.canCall(context)) Session.print("(no call permission: opening the dialer)")
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+        Contacts.call(context, number)
+    }
+
+    fun call(query: String) {
+        if (query.isEmpty()) {
+            Session.print("usage: call <name or number>   e.g. call mom", Kind.ERR)
+            return
+        }
+        // Ask once for both permissions; after that, work with whatever was granted.
+        val missing = listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE).filter {
+            !(if (it == Manifest.permission.READ_CONTACTS) Contacts.canRead(context) else Contacts.canCall(context))
+        }
+        if (missing.isNotEmpty() && !askedPermission) {
+            askedPermission = true
+            pendingCall = query
+            Session.print("requesting contacts and phone access...")
+            permissions.launch(missing.toTypedArray())
+            return
+        }
+        if (Contacts.isNumber(query)) {
+            dial(query, query)
+            return
+        }
+        if (!Contacts.canRead(context)) {
+            Session.print("call: no access to contacts. grant it in app info, or call a number.", Kind.ERR)
+            return
+        }
+        scope.launch {
+            val list = Contacts.all(context).also { contacts = it }
+            val found = Contacts.match(list, query)
+            when {
+                found.isEmpty() -> Session.print("call: no such contact: $query", Kind.ERR)
+                found.size == 1 -> found.first().let { dial(it.name, it.best.number) }
+                else -> {
+                    Session.print("call: $query: ambiguous. did you mean:", Kind.ERR)
+                    found.take(8).forEach { Session.print("  call ${commandName(it.name)}") }
+                }
+            }
+        }
+    }
+
+    // Retry the call that was waiting on the permission prompt.
+    LaunchedEffect(permissionReplies) {
+        pendingCall?.let { q ->
+            pendingCall = null
+            call(q)
+        }
+    }
+
     fun run(raw: String) {
         val line = raw.trim()
         input = ""
@@ -145,6 +238,7 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
         val cmd = line.substringBefore(' ').lowercase(Locale.ROOT)
         val arg = line.substringAfter(' ', "").trim()
         when {
+            callQuery(line) != null -> call(callQuery(line)!!)
             line.startsWith("./") -> {
                 val name = line.drop(2).trim()
                 val found = matchApps(apps, name)
@@ -223,6 +317,22 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
                 )
                 if (!focused && input.isEmpty()) BlinkCursor(22.sp)
             }
+        }
+        contactSuggestions.forEach { c ->
+            TText(
+                "  call ${commandName(c.name)}   ${c.best.number}",
+                size = 20.sp,
+                color = t.dim,
+                maxLines = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        input = ""
+                        Session.print(prompt + "call ${commandName(c.name)}", Kind.COMMAND)
+                        dial(c.name, c.best.number)
+                    }
+                    .padding(vertical = 4.dp),
+            )
         }
         suggestions.forEach { a ->
             TText(

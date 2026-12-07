@@ -82,9 +82,41 @@ fun SettingsScreen(isActive: Boolean, onBack: () -> Unit) {
     }
 }
 
-/** Paints the system lock screen wallpaper a solid colour. */
-private suspend fun setLockScreenColor(context: Context, argb: Int): Boolean = withContext(Dispatchers.IO) {
-    val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(argb) }
+/**
+ * Paints the system lock screen wallpaper a solid colour, with the launcher's CRT scanlines and
+ * vignette over it when [scanlines] is on. Drawn at full screen size so the lines stay crisp.
+ */
+private suspend fun setLockScreenColor(context: Context, argb: Int, scanlines: Boolean): Boolean = withContext(Dispatchers.IO) {
+    val metrics = context.resources.displayMetrics
+    val (w, h) = if (scanlines) {
+        val bounds = context.getSystemService(android.view.WindowManager::class.java)
+            ?.let { if (android.os.Build.VERSION.SDK_INT >= 30) it.maximumWindowMetrics.bounds else null }
+        (bounds?.width() ?: metrics.widthPixels) to (bounds?.height() ?: metrics.heightPixels)
+    } else 64 to 64
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(argb) }
+    if (scanlines) {
+        // Same pattern as ScanlineOverlay: a dark line every 3dp, then a vignette.
+        val canvas = android.graphics.Canvas(bitmap)
+        val density = metrics.density
+        val line = android.graphics.Paint().apply {
+            color = android.graphics.Color.argb((0.28f * 255).toInt(), 0, 0, 0)
+            strokeWidth = maxOf(1f, density * 0.8f)
+        }
+        var y = 0f
+        while (y < h) {
+            canvas.drawLine(0f, y, w.toFloat(), y, line)
+            y += 3 * density
+        }
+        val vignette = android.graphics.Paint().apply {
+            shader = android.graphics.RadialGradient(
+                w / 2f, h / 2f, maxOf(w, h) * 0.75f,
+                intArrayOf(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT, android.graphics.Color.argb((0.55f * 255).toInt(), 0, 0, 0)),
+                floatArrayOf(0f, 0.55f, 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), vignette)
+    }
     runCatching {
         WallpaperManager.getInstance(context).setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
     }.isSuccess
@@ -132,7 +164,7 @@ private fun ColorSection(settings: LauncherSettings) {
         val color = t.bg.copy(alpha = 1f).toArgb()
         wallpaperStatus = "> WRITING WALLPAPER..."
         scope.launch {
-            wallpaperStatus = if (setLockScreenColor(context, color)) "> LOCK SCREEN SET TO ${hexOf(color.toLong())}."
+            wallpaperStatus = if (setLockScreenColor(context, color, settings.scanlines)) "> LOCK SCREEN SET TO ${hexOf(color.toLong())}" + (if (settings.scanlines) " + SCANLINES." else ".")
             else "> FAILED: THIS PHONE REFUSED THE LOCK SCREEN WALLPAPER."
         }
     }
@@ -149,7 +181,7 @@ private fun ColorSection(settings: LauncherSettings) {
 private fun DisplaySection(settings: LauncherSettings) {
     val store = LauncherApp.instance.settings
     var username by remember { mutableStateOf(settings.username) }
-    TPanel("DISPLAY") {
+    SettingsPanel("DISPLAY") {
         ColorSection(settings)
         TLabel("TEXT SIZE")
         TChoice(TextScale.entries, settings.textScale, { it.label }) { s -> store.update { it.copy(textScale = s) } }
@@ -220,7 +252,7 @@ private fun WeatherSection(settings: LauncherSettings) {
         if (granted) locate() else status = "> LOCATION PERMISSION DENIED."
     }
 
-    TPanel("WEATHER") {
+    SettingsPanel("WEATHER") {
         TLabel("UNITS")
         TChoice(listOf(false, true), settings.fahrenheit, { if (it) "°F / MPH" else "°C / KM/H" }) { f ->
             app.settings.update { it.copy(fahrenheit = f) }
@@ -268,7 +300,7 @@ private fun LauncherSection() {
     val t = LocalTerminal.current
     val home = rememberHomeRole()
     val isDefault = home.isDefault
-    TPanel("LAUNCHER") {
+    SettingsPanel("LAUNCHER") {
         TText("> DEFAULT HOME APP: ${if (isDefault) "YES" else "NO"}", color = if (isDefault) t.dim else t.alert)
         // Only offered while another launcher is the default: no shortcut to switching away.
         if (!isDefault) TButton("SET AS DEFAULT HOME") { home.request() }

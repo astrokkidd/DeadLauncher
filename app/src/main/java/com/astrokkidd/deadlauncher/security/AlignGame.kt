@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -39,8 +40,13 @@ import kotlin.math.atan2
 import kotlin.math.min
 import kotlin.random.Random
 
-/** Allowed misalignment per wave, in degrees either side. Each wave is stricter. */
-private val TOLERANCE = listOf(6f, 4f, 2.5f)
+/** The ring turns in detents of this many degrees; the goal always sits on one. */
+private const val SNAP = 5f
+
+/** Allowed misalignment per wave, in degrees either side (whole detents). Each wave is stricter. */
+private val TOLERANCE = listOf(10f, 5f, 0f)
+
+private fun snap(a: Float): Float = ((Math.round(a / SNAP) * SNAP) % 360f + 360f) % 360f
 
 private enum class Phase { PLAYING, ALIGNED, MISSED, DONE }
 
@@ -53,8 +59,8 @@ private fun angleAt(p: Offset, c: Offset): Float =
 
 /** A fresh (ring, target) pair at least 90° apart, so every wave needs a real turn. */
 private fun newWave(): Pair<Float, Float> {
-    val ring = Random.nextFloat() * 360f
-    val target = (ring + 90f + Random.nextFloat() * 180f) % 360f
+    val ring = snap(Random.nextFloat() * 360f)
+    val target = snap(ring + 90f + Random.nextFloat() * 180f)
     return ring to target
 }
 
@@ -73,7 +79,9 @@ fun AlignGame(onWin: () -> Unit, onMiss: () -> Unit, modifier: Modifier = Modifi
     val first = remember { newWave() }
     var wave by remember { mutableIntStateOf(0) }
     var phase by remember { mutableStateOf(Phase.PLAYING) }
-    var ring by remember { mutableFloatStateOf(first.first) }
+    // [raw] follows the finger; [ring] is that angle snapped to the nearest detent.
+    var raw by remember { mutableFloatStateOf(first.first) }
+    val ring = snap(raw)
     var target by remember { mutableFloatStateOf(first.second) }
 
     LaunchedEffect(phase) {
@@ -81,7 +89,7 @@ fun AlignGame(onWin: () -> Unit, onMiss: () -> Unit, modifier: Modifier = Modifi
             Phase.ALIGNED -> {
                 delay(600)
                 val (r, tg) = newWave()
-                ring = r
+                raw = r
                 target = tg
                 wave++
                 phase = Phase.PLAYING
@@ -100,7 +108,7 @@ fun AlignGame(onWin: () -> Unit, onMiss: () -> Unit, modifier: Modifier = Modifi
 
     fun submit() {
         if (phase != Phase.PLAYING) return
-        if (abs(angleDiff(ring, target)) <= TOLERANCE[wave]) {
+        if (abs(angleDiff(ring, target)) <= TOLERANCE[wave] + 0.01f) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             phase = if (wave == TOLERANCE.lastIndex) Phase.DONE else Phase.ALIGNED
         } else {
@@ -147,8 +155,10 @@ fun AlignGame(onWin: () -> Unit, onMiss: () -> Unit, modifier: Modifier = Modifi
                             // Ignore drags through the very centre, where the angle is meaningless.
                             if ((change.position - c).getDistance() < size.width * 0.08f) return@detectDragGestures
                             val now = angleAt(change.position, c)
-                            ring = (ring + angleDiff(now, last) + 360f) % 360f
+                            val before = snap(raw)
+                            raw = (raw + angleDiff(now, last) + 360f) % 360f
                             last = now
+                            if (snap(raw) != before) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         },
                     )
                 },
@@ -158,10 +168,19 @@ fun AlignGame(onWin: () -> Unit, onMiss: () -> Unit, modifier: Modifier = Modifi
             val stroke = 3.dp.toPx()
             val color = if (phase == Phase.MISSED) alert else fg
 
-            // Fixed dash outside the ring.
-            rotate(target, c) {
-                drawLine(fg, Offset(c.x, c.y - r - 14.dp.toPx()), Offset(c.x, c.y - r - 40.dp.toPx()), stroke)
-            }
+            // The goal outside the ring: a wide bracket spanning every accepted detent.
+            val tol = TOLERANCE[min(wave, TOLERANCE.lastIndex)]
+            val span = 2 * tol + SNAP // half a detent of margin each side
+            val goalR = r + 24.dp.toPx()
+            drawArc(
+                color = fg,
+                startAngle = target - 90f - span / 2f,
+                sweepAngle = span,
+                useCenter = false,
+                topLeft = Offset(c.x - goalR, c.y - goalR),
+                size = Size(goalR * 2, goalR * 2),
+                style = Stroke(14.dp.toPx()),
+            )
             // The ring and the dash on it.
             drawCircle(color, r, c, style = Stroke(stroke))
             rotate(ring, c) {

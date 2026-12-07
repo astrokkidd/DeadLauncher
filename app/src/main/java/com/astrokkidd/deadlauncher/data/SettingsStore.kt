@@ -34,6 +34,8 @@ data class LauncherSettings(
     /** Package names, in display order. */
     /** Panels on the HOME page, top to bottom. */
     val widgets: List<HomeWidget> = HomeWidget.DEFAULT,
+    /** SYS panels the user has folded shut, by id. */
+    val collapsedPanels: Set<String> = emptySet(),
     val favorites: List<String> = emptyList(),
 )
 
@@ -63,6 +65,10 @@ class SettingsStore(context: Context) {
             Collections.swap(list, from, to)
             s.copy(favorites = list)
         }
+    }
+
+    fun togglePanel(id: String) = update { s ->
+        s.copy(collapsedPanels = if (id in s.collapsedPanels) s.collapsedPanels - id else s.collapsedPanels + id)
     }
 
     fun addWidget(w: HomeWidget) = update { s -> if (w in s.widgets) s else s.copy(widgets = s.widgets + w) }
@@ -104,6 +110,7 @@ class SettingsStore(context: Context) {
             favorites = prefs.getString(K_FAVORITES, null)
                 ?.split('\n')?.filter { it.isNotBlank() } ?: emptyList(),
             widgets = HomeWidget.parse(prefs.getString(K_WIDGETS, null)),
+            collapsedPanels = prefs.getStringSet(K_COLLAPSED, null)?.toSet() ?: emptySet(),
         )
     }
 
@@ -127,6 +134,7 @@ class SettingsStore(context: Context) {
         putString(K_USER, s.username)
         putString(K_FAVORITES, s.favorites.joinToString("\n"))
         putString(K_WIDGETS, s.widgets.joinToString(",") { it.name })
+        putStringSet(K_COLLAPSED, s.collapsedPanels)
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
@@ -152,5 +160,6 @@ class SettingsStore(context: Context) {
         const val K_USER = "username"
         const val K_FAVORITES = "favorites"
         const val K_WIDGETS = "home_widgets"
+        const val K_COLLAPSED = "collapsed_panels"
     }
 }

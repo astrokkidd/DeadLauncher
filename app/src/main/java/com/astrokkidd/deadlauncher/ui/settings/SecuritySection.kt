@@ -61,7 +61,7 @@ fun SecuritySection(isActive: Boolean) {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    TPanel(if (unlocked) "SECURITY :: ADMIN" else "SECURITY :: RESTRICTED") {
+    SettingsPanel(if (unlocked) "SECURITY :: ADMIN" else "SECURITY :: RESTRICTED", id = "SECURITY") {
         when {
             !sec.hasMaster -> MasterSetup(onDone = { unlocked = true })
             !unlocked -> {
@@ -173,10 +173,9 @@ private fun SecurityControls(sec: SecurityState, onLock: () -> Unit) {
     SubHeader("FULL LOCK")
     TToggle("LOCK EVERY APP THAT ISN'T A FAVORITE", sec.fullLock) { app.security.setFullLock(it) }
     TText(
-        "> LOCKED APPS OPEN ONLY AFTER 3 WAVES OF THE ALIGNMENT GAME.\n" +
+        "> LOCKED APPS OPEN ONLY AFTER THE FRICTION BELOW.\n" +
             "> FAVORITES OPEN FREELY. WITH FULL LOCK ON, ADDING A FAVORITE NEEDS THIS PASSWORD.\n" +
-            "> REMOVE THE LOCK FROM SINGLE APPS UNDER APP RULES. CLOCK AND CALENDAR START UNLOCKED.\n" +
-            "> THE PHONE APP IS NEVER LOCKED, SO CALLS ALWAYS WORK.",
+            "> REMOVE THE LOCK FROM SINGLE APPS UNDER APP RULES.",
         size = 16.sp,
         color = t.dim,
     )
@@ -193,14 +192,19 @@ private fun SecurityControls(sec: SecurityState, onLock: () -> Unit) {
 
     // ---- friction ----
     SubHeader("FRICTION")
-    TLabel("FORCED WAIT BEFORE THE GAME")
-    TChoice(listOf(0, 5, 10, 30, 60, 120), sec.delaySeconds, { if (it == 0) "OFF" else "${it}S" }) {
-        app.security.setDelay(it)
+    TText("> A LOCKED APP OPENS AFTER EVERY PART THAT IS ON, IN THIS ORDER.", size = 16.sp, color = t.dim)
+    TToggle("1. FORCED WAIT", sec.waitEnabled) { app.security.setWaitEnabled(it) }
+    if (sec.waitEnabled) {
+        TChoice(listOf(5, 10, 30, 60, 120), sec.delaySeconds, { "${it}S" }) { app.security.setDelay(it) }
+        Spacer(Modifier.height(4.dp))
     }
-    Spacer(Modifier.height(4.dp))
-    TToggle("TYPE A CONFESSION BEFORE THE GAME", sec.requirePhrase) { app.security.setRequirePhrase(it) }
+    TToggle("2. TYPE A CONFESSION", sec.requirePhrase) { app.security.setRequirePhrase(it) }
+    TToggle("3. SAFE CRACK", sec.requireGame) { app.security.setRequireGame(it) }
+    if (!sec.waitEnabled && !sec.requirePhrase && !sec.requireGame) {
+        TText("> ALL FRICTION OFF: LOCKED APPS OPEN STRAIGHT AWAY.", size = 16.sp, color = t.alert)
+    }
     TText(
-        "> ONE MISSED ALIGNMENT = BACK TO THE START, WAIT INCLUDED.\n" +
+            "> ONE MISSED ALIGNMENT = BACK TO THE START, WAIT INCLUDED.\n" +
             "> EVERY 3RD WRONG PASSWORD = LOCKOUT. 30S, DOUBLING UP TO 1H.\n" +
             "> LEAVING THE LOCK SCREEN RESETS IT.",
         size = 16.sp,
@@ -217,7 +221,7 @@ private fun SecurityControls(sec: SecurityState, onLock: () -> Unit) {
         color = t.dim,
     )
     TText(
-        "> TIP: KEEP THE SYSTEM 'SETTINGS' APP OUT OF FAVORITES SO STRICT MODE CAN'T BE SWITCHED OFF ON A WHIM.\n" +
+        "> TIP: KEEP THE SYSTEM 'SETTINGS' APP LOCKED SO STRICT MODE CAN'T BE SWITCHED OFF ON A WHIM.\n" +
             "> ANDROID 13+: IF THE SWITCH IS GREYED OUT, OPEN APP INFO FOR DEAD LAUNCHER, ⋮ MENU, " +
             "'ALLOW RESTRICTED SETTINGS'.",
         size = 16.sp,
@@ -229,7 +233,7 @@ private fun SecurityControls(sec: SecurityState, onLock: () -> Unit) {
     SubHeader("APP RULES")
     TText(
         "> LOCK: UNTICK TO REMOVE THE LOCK FROM ONE APP. FAVORITES (FAV) ARE ALWAYS OPEN.\n" +
-            "> HIDE: REMOVES THE APP FROM THE LIST. OPEN IT FROM THE VAULT.",
+            "> HIDE: MOVES THE APP INTO THE VAULT. TO UNHIDE, OPEN THE VAULT.",
         size = 16.sp,
         color = t.dim,
     )
@@ -261,17 +265,13 @@ private fun SecurityControls(sec: SecurityState, onLock: () -> Unit) {
                 }
             }
             Spacer(Modifier.width(14.dp))
-            CheckCell(hidden, enabled = true) { app.security.setHidden(pkg, it) }
+            // One-way: unhiding is done only from inside the vault.
+            CheckCell(hidden, enabled = !hidden) { if (it) app.security.setHidden(pkg, true) }
         }
     }
     if (!sec.fullLock) TText("> FULL LOCK IS OFF: NOTHING IS LOCKED.", size = 16.sp, color = t.alert)
     // ---- vault ----
     SubHeader("VAULT")
-    TText(
-        "> THE VAULT OPENS ONLY FROM HERE, WITH THE ALIGNMENT GAME.",
-        size = 16.sp,
-        color = t.dim,
-    )
     TButton("OPEN HIDDEN VAULT") { showVault = true }
     Spacer(Modifier.height(8.dp))
     TButton("EXIT ADMIN MODE", onClick = onLock)

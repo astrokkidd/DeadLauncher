@@ -25,7 +25,7 @@ fun HomeScreenSection(settings: LauncherSettings) {
     val active = settings.widgets
     val available = HomeWidget.entries.filter { it !in active }
 
-    TPanel("HOME SCREEN") {
+    SettingsPanel("HOME SCREEN") {
         TLabel("ON HOME, TOP TO BOTTOM")
         if (active.isEmpty()) TText("> EMPTY. ONLY THE PROMPT IS SHOWN.", color = t.dim)
         active.forEachIndexed { i, w ->

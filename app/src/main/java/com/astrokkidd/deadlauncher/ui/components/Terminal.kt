@@ -238,6 +238,7 @@ fun TInput(
 fun TPanel(
     title: String,
     modifier: Modifier = Modifier,
+    onTitleClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTerminal.current
@@ -256,6 +257,7 @@ fun TPanel(
             modifier = Modifier
                 .offset(x = 10.dp, y = (-11).dp)
                 .background(t.bg)
+                .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
                 .padding(horizontal = 4.dp),
         )
     }

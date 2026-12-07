@@ -62,10 +62,12 @@ fun LockScreen(
     val cfg by security.state.collectAsStateWithLifecycle()
     val t = LocalTerminal.current
 
-    fun afterPhrase(): Stage = if (needPassword) Stage.PASSWORD else Stage.GAME
-    fun afterCooldown(): Stage = if (cfg.requirePhrase) Stage.PHRASE else afterPhrase()
-    fun afterLockout(): Stage = if (cfg.delaySeconds > 0) Stage.COOLDOWN else afterCooldown()
-    fun initial(): Stage =
+    // Each friction part can be switched off; a null stage means "open the app".
+    fun afterPassword(): Stage? = if (cfg.requireGame) Stage.GAME else null
+    fun afterPhrase(): Stage? = if (needPassword) Stage.PASSWORD else afterPassword()
+    fun afterCooldown(): Stage? = if (cfg.requirePhrase) Stage.PHRASE else afterPhrase()
+    fun afterLockout(): Stage? = if (cfg.waitEnabled && cfg.delaySeconds > 0) Stage.COOLDOWN else afterCooldown()
+    fun initial(): Stage? =
         if (needPassword && security.lockoutRemainingMs() > 0) Stage.LOCKOUT else afterLockout()
 
     var stage by remember { mutableStateOf<Stage?>(initial()) }
@@ -108,7 +110,7 @@ fun LockScreen(
                             security.verifyMaster(pw) -> {
                                 security.recordSuccess()
                                 message = null
-                                stage = Stage.GAME
+                                stage = afterPassword()
                             }
                             else -> {
                                 security.recordFailure()
