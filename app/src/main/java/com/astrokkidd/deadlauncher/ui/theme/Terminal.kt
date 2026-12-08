@@ -31,7 +31,7 @@ enum class BgColor(val label: String, val argb: Long) {
     FOREST("FOREST", 0xFF04170A),
     SEPIA("SEPIA", 0xFF1C1307),
     PLUM("PLUM", 0xFF190A1D),
-    PAPER("PAPER", 0xFFE9E3CF),
+    BLUE("BLUE", 0xFF000090),
 }
 enum class TextScale(val label: String, val factor: Float) {
     SMALL("S", 0.85f),
@@ -67,7 +67,7 @@ fun terminalStyle(
         fg = fg,
         dim = second,
         faint = (secondary ?: fg).copy(alpha = if (secondary != null) 0.4f else 0.22f),
-        bg = background ?: lerp(Color.Black, fg, 0.04f),
+        bg = background ?: lerp(Color.Black, fg, 0.2f),
         alert = if (redText) Color(0xFFFFD23F) else Color(0xFFFF4545),
         glow = glow,
         scale = scale,

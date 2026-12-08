@@ -40,6 +40,7 @@ import com.astrokkidd.deadlauncher.LauncherApp
 import com.astrokkidd.deadlauncher.rememberHomeRole
 import com.astrokkidd.deadlauncher.data.CalendarRepository
 import com.astrokkidd.deadlauncher.data.LauncherSettings
+import com.astrokkidd.deadlauncher.data.DEFAULT_BACKGROUND
 import com.astrokkidd.deadlauncher.data.LocationHelper
 import com.astrokkidd.deadlauncher.data.Place
 import com.astrokkidd.deadlauncher.ui.components.BackArrow
@@ -73,6 +74,7 @@ fun SettingsScreen(isActive: Boolean, onBack: () -> Unit) {
             TText("~/sys $ ./configure", size = 16.sp, color = LocalTerminal.current.dim)
         }
         DisplaySection(settings)
+        ScreenSaverSection(settings)
         HomeScreenSection(settings)
         MusicSection(settings)
         WeatherSection(settings)
@@ -132,7 +134,7 @@ private fun ColorSection(settings: LauncherSettings) {
     val shownSecondary = lerp(t.bg, t.dim.copy(alpha = 1f), t.dim.alpha)
 
     ColorSetting(
-        title = "TEXT",
+        title = "PRIMARY",
         value = settings.fg,
         effective = t.fg,
         presets = textPresets,
@@ -153,7 +155,7 @@ private fun ColorSection(settings: LauncherSettings) {
         value = settings.background,
         effective = t.bg,
         presets = BgColor.entries.map { it.label to it.argb },
-        autoLabel = "TINT",
+        autoLabel = "AUTO",
         preview = { c -> settings.copy(background = c.toArgb().toLong() and 0xFFFFFFFFL).toStyle() },
     ) { v -> store.update { it.copy(background = v) } }
 
@@ -171,9 +173,9 @@ private fun ColorSection(settings: LauncherSettings) {
     }
     wallpaperStatus?.let { TText(it, size = 16.sp, color = t.dim) }
 
-    if (settings.fg != TermColor.GREEN.argb || settings.secondary != null || settings.background != null) {
+    if (settings.fg != TermColor.GREEN.argb || settings.secondary != null || settings.background != DEFAULT_BACKGROUND) {
         TButton("RESET COLOURS") {
-            store.update { it.copy(fg = TermColor.GREEN.argb, secondary = null, background = null) }
+            store.update { it.copy(fg = TermColor.GREEN.argb, secondary = null, background = DEFAULT_BACKGROUND) }
         }
     }
 }

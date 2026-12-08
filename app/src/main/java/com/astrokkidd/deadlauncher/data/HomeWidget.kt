@@ -20,3 +20,10 @@ enum class HomeWidget(val label: String, val description: String) {
                 ?: DEFAULT
     }
 }
+
+/** Screensaver animations. */
+enum class SaverStyle(val label: String) {
+    LOGO("BOUNCING LOGO"),
+    STARS("STARFIELD"),
+    RAIN("ASCII RAIN"),
+}

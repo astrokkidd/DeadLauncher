@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import com.astrokkidd.deadlauncher.ui.screensaver.ScreenSaverHost
 
 private const val PAGE_COUNT = 3
 
@@ -77,22 +78,24 @@ fun LauncherRoot(homeEvents: Flow<Unit>) {
         }
 
         Box(Modifier.fillMaxSize().background(t.bg)) {
-            Column(Modifier.fillMaxSize().stableSystemBarsPadding().imePadding()) {
-                HorizontalPager(state = pager, modifier = Modifier.weight(1f), userScrollEnabled = false) { page ->
-                    when (page) {
-                        0 -> HomeScreen(onNavigate = { page ->
-                            scope.launch {
-                                // Let the keyboard finish closing first: the resize at the end of its
-                                // animation would otherwise pull the pager back to the prompt on HOME.
-                                withTimeoutOrNull(1500) { snapshotFlow { imeVisible.value }.first { !it } }
-                                delay(120)
-                                pager.animateScrollToPage(page)
-                            }
-                        })
+            ScreenSaverHost(settings, imeVisible = imeVisible.value) {
+                Column(Modifier.fillMaxSize().stableSystemBarsPadding().imePadding()) {
+                    HorizontalPager(state = pager, modifier = Modifier.weight(1f), userScrollEnabled = false) { page ->
+                        when (page) {
+                            0 -> HomeScreen(onNavigate = { page ->
+                                scope.launch {
+                                    // Let the keyboard finish closing first: the resize at the end of its
+                                    // animation would otherwise pull the pager back to the prompt on HOME.
+                                    withTimeoutOrNull(1500) { snapshotFlow { imeVisible.value }.first { !it } }
+                                    delay(120)
+                                    pager.animateScrollToPage(page)
+                                }
+                            })
 
-                        1 -> AppsScreen(isActive = pager.settledPage == 1, onBack = { scope.launch { pager.animateScrollToPage(0) } })
+                            1 -> AppsScreen(isActive = pager.settledPage == 1, onBack = { scope.launch { pager.animateScrollToPage(0) } })
 
-                        else -> SettingsScreen(isActive = pager.settledPage == 2, onBack = { scope.launch { pager.animateScrollToPage(0) } })
+                            else -> SettingsScreen(isActive = pager.settledPage == 2, onBack = { scope.launch { pager.animateScrollToPage(0) } })
+                        }
                     }
                 }
             }

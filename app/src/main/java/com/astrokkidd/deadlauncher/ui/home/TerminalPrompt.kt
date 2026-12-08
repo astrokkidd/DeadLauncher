@@ -295,7 +295,7 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TText(prompt, size = 22.sp)
+            TText(prompt, size = 18.sp)
             Box(Modifier.weight(1f)) {
                 BasicTextField(
                     value = input,
@@ -305,7 +305,7 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
                         .focusRequester(focusRequester)
                         .onFocusChanged { focused = it.isFocused },
                     singleLine = true,
-                    textStyle = termStyle(t, t.fg, 22.sp),
+                    textStyle = termStyle(t, t.fg, 18.sp),
                     cursorBrush = SolidColor(t.fg),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
@@ -315,13 +315,13 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
                     ),
                     keyboardActions = KeyboardActions(onGo = { run(input) }, onDone = { run(input) }),
                 )
-                if (!focused && input.isEmpty()) BlinkCursor(22.sp)
+                if (!focused && input.isEmpty()) BlinkCursor(18.sp)
             }
         }
         contactSuggestions.forEach { c ->
             TText(
                 "  call ${commandName(c.name)}   ${c.best.number}",
-                size = 20.sp,
+                size = 18.sp,
                 color = t.dim,
                 maxLines = 1,
                 modifier = Modifier
@@ -337,7 +337,7 @@ fun TerminalPrompt(username: String, scroll: ScrollState, onNavigate: (Int) -> U
         suggestions.forEach { a ->
             TText(
                 "  ./${commandName(a.label)}",
-                size = 20.sp,
+                size = 18.sp,
                 color = t.dim,
                 modifier = Modifier
                     .fillMaxWidth()

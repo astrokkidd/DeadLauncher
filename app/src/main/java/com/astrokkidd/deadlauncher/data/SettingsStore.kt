@@ -2,6 +2,7 @@ package com.astrokkidd.deadlauncher.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.astrokkidd.deadlauncher.ui.theme.BgColor
 import com.astrokkidd.deadlauncher.ui.theme.TermColor
 import com.astrokkidd.deadlauncher.ui.theme.TextScale
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,13 +10,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Collections
 
+/** Default theme: PHOSPHOR text, AUTO secondary, VOID background. */
+val DEFAULT_BACKGROUND: Long = BgColor.VOID.argb
+
 data class LauncherSettings(
     /** ARGB text colour. */
     val fg: Long = TermColor.GREEN.argb,
     /** ARGB secondary colour, or null to derive it from [fg]. */
     val secondary: Long? = null,
-    /** ARGB background colour, or null for a near-black tinted toward [fg]. */
-    val background: Long? = null,
+    /** ARGB background colour, or null for AUTO (a dark shade of [fg]). */
+    val background: Long? = DEFAULT_BACKGROUND,
     val scanlines: Boolean = true,
     val glow: Boolean = false,
     /** Hide the status (notification) bar on the launcher's screens; swipe down to peek. */
@@ -42,6 +46,11 @@ data class LauncherSettings(
     val collapsedPanels: Set<String> = emptySet(),
     /** Package the MUSIC widget controls, or null for whatever is (or was last) playing. */
     val musicApp: String? = null,
+    /** Bouncing DEAD//OS logo after a stretch of no touches, while the launcher is on screen. */
+    val screensaver: Boolean = true,
+    /** Seconds of inactivity before it starts; 0 = half the phone's screen timeout. */
+    val screensaverDelay: Int = 0,
+    val screensaverStyle: SaverStyle = SaverStyle.LOGO,
     val favorites: List<String> = emptyList(),
 )
 
@@ -98,7 +107,8 @@ class SettingsStore(context: Context) {
             fg = if (prefs.contains(K_FG)) prefs.getLong(K_FG, d.fg)
             else enumOr(prefs.getString(K_COLOR, null), TermColor.GREEN).argb, // pre-custom-colour installs
             secondary = if (prefs.contains(K_SECONDARY)) prefs.getLong(K_SECONDARY, 0) else null,
-            background = if (prefs.contains(K_BACKGROUND)) prefs.getLong(K_BACKGROUND, 0) else null,
+            // Never chosen: VOID. A stored 0 means the user picked AUTO.
+            background = if (prefs.contains(K_BACKGROUND)) prefs.getLong(K_BACKGROUND, 0).takeIf { it != BG_AUTO } else d.background,
             scanlines = prefs.getBoolean(K_SCANLINES, d.scanlines),
             glow = prefs.getBoolean(K_GLOW, d.glow),
             hideStatusBar = prefs.getBoolean(K_HIDE_STATUS, d.hideStatusBar),
@@ -120,6 +130,9 @@ class SettingsStore(context: Context) {
             widgets = HomeWidget.parse(prefs.getString(K_WIDGETS, null)),
             collapsedPanels = prefs.getStringSet(K_COLLAPSED, null)?.toSet() ?: emptySet(),
             musicApp = prefs.getString(K_MUSIC_APP, null),
+            screensaver = prefs.getBoolean(K_SAVER, d.screensaver),
+            screensaverDelay = prefs.getInt(K_SAVER_DELAY, d.screensaverDelay),
+            screensaverStyle = enumOr(prefs.getString(K_SAVER_STYLE, null), d.screensaverStyle),
         )
     }
 
@@ -127,7 +140,7 @@ class SettingsStore(context: Context) {
         remove(K_COLOR)
         putLong(K_FG, s.fg)
         s.secondary?.let { putLong(K_SECONDARY, it) } ?: remove(K_SECONDARY)
-        s.background?.let { putLong(K_BACKGROUND, it) } ?: remove(K_BACKGROUND)
+        putLong(K_BACKGROUND, s.background ?: BG_AUTO)
         putBoolean(K_SCANLINES, s.scanlines)
         putBoolean(K_GLOW, s.glow)
         putBoolean(K_HIDE_STATUS, s.hideStatusBar)
@@ -147,6 +160,9 @@ class SettingsStore(context: Context) {
         putString(K_WIDGETS, s.widgets.joinToString(",") { it.name })
         putStringSet(K_COLLAPSED, s.collapsedPanels)
         putString(K_MUSIC_APP, s.musicApp)
+        putBoolean(K_SAVER, s.screensaver)
+        putInt(K_SAVER_DELAY, s.screensaverDelay)
+        putString(K_SAVER_STYLE, s.screensaverStyle.name)
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
@@ -157,6 +173,8 @@ class SettingsStore(context: Context) {
         const val K_FG = "fg_argb"
         const val K_SECONDARY = "secondary_argb"
         const val K_BACKGROUND = "background_argb"
+        /** Stored in place of a colour when the background is AUTO (0 is fully transparent, never a real pick). */
+        const val BG_AUTO = 0L
         const val K_SCANLINES = "scanlines"
         const val K_GLOW = "glow"
         const val K_HIDE_STATUS = "hide_status_bar"
@@ -176,5 +194,8 @@ class SettingsStore(context: Context) {
         const val K_WIDGETS = "home_widgets"
         const val K_COLLAPSED = "collapsed_panels"
         const val K_MUSIC_APP = "music_app"
+        const val K_SAVER = "screensaver"
+        const val K_SAVER_DELAY = "screensaver_delay"
+        const val K_SAVER_STYLE = "screensaver_style"
     }
 }
