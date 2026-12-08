@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -128,7 +129,28 @@ fun CalendarSection(settings: LauncherSettings) {
     }
 
     SettingsPanel("CALENDAR") {
-        TToggle("SHOW UPCOMING EVENTS", settings.showEvents) { v -> store.update { it.copy(showEvents = v) } }
+        TLabel("HOME LAYOUT")
+        TChoice(listOf(false, true), settings.calendarCompact, { if (it) "COMPACT" else "FULL" }) { v ->
+            store.update { it.copy(calendarCompact = v) }
+        }
+        TText(
+            if (settings.calendarCompact) "> UPCOMING EVENTS ONLY, NO MONTH GRID." else "> MONTH GRID, WITH UPCOMING EVENTS BELOW IF ON.",
+            size = 16.sp,
+            color = t.dim,
+        )
+        if (!settings.calendarCompact) {
+            TToggle("SHOW UPCOMING EVENTS", settings.showEvents) { v -> store.update { it.copy(showEvents = v) } }
+        }
+        TLabel("EVENT TAGS")
+        TChoice(listOf(true, false), settings.calendarColorTags, { if (it) "CALENDAR COLOURS" else "TEXT COLOUR" }) { v ->
+            store.update { it.copy(calendarColorTags = v) }
+        }
+        TText(
+            "> THE █ BEFORE EACH EVENT: ITS CALENDAR'S OWN COLOUR, OR PLAIN TO MATCH THE THEME.",
+            size = 16.sp,
+            color = t.dim,
+        )
+        Spacer(Modifier.height(4.dp))
         TText("> CALENDAR ACCESS: ${if (granted) "GRANTED" else "DENIED"}", color = if (granted) t.dim else t.alert)
         if (!granted) {
             TButton("GRANT ACCESS") { permissions.launch(CAL_PERMISSIONS) }

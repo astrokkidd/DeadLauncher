@@ -258,12 +258,15 @@ private fun CalendarPanel(settings: LauncherSettings) {
     var eventDays by remember { mutableStateOf(emptySet<Int>()) }
     var upcoming by remember { mutableStateOf(emptyList<CalEvent>()) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
+    // COMPACT drops the month grid and keeps only the events, which it therefore always shows.
+    val compact = settings.calendarCompact
+    val showEvents = compact || settings.showEvents
 
     val calendarVersion = rememberCalendarVersion(hasPermission)
-    LaunchedEffect(month, hasPermission, settings.showEvents, settings.hiddenCalendars, calendarVersion) {
+    LaunchedEffect(month, hasPermission, showEvents, settings.hiddenCalendars, calendarVersion) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             hasPermission = CalendarRepository.hasPermission(context)
-            if (hasPermission && settings.showEvents) {
+            if (hasPermission && showEvents) {
                 eventDays = CalendarRepository.daysWithEvents(context, month, settings.hiddenCalendars)
                 upcoming = CalendarRepository.upcoming(context, settings.hiddenCalendars)
             } else {
@@ -273,65 +276,67 @@ private fun CalendarPanel(settings: LauncherSettings) {
         }
     }
 
-    TPanel("CALENDAR", Modifier.clickable { CalendarRepository.openCalendarApp(context) }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TText("<<", modifier = Modifier.clickable { month = month.minusMonths(1) }.padding(horizontal = 8.dp, vertical = 4.dp))
-            TText(
-                month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).uppercase(),
-                align = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .terminalRow(
-                        onClick = { CalendarRepository.openCalendarApp(context) },
-                        onLongClick = { month = YearMonth.now() },
-                    ),
-            )
-            TText(">>", modifier = Modifier.clickable { month = month.plusMonths(1) }.padding(horizontal = 8.dp, vertical = 4.dp))
-        }
-
-        val firstDow = WeekFields.of(Locale.getDefault()).firstDayOfWeek
-        Row(Modifier.padding(top = 4.dp)) {
-            repeat(7) { i ->
+    TPanel(if (compact) "CALENDAR :: UPCOMING" else "CALENDAR", Modifier.clickable { CalendarRepository.openCalendarApp(context) }) {
+        if (!compact) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TText("<<", modifier = Modifier.clickable { month = month.minusMonths(1) }.padding(horizontal = 8.dp, vertical = 4.dp))
                 TText(
-                    firstDow.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
-                        .take(2).uppercase(),
-                    modifier = Modifier.weight(1f),
+                    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).uppercase(),
                     align = TextAlign.Center,
-                    size = 16.sp,
-                    color = t.faint,
+                    modifier = Modifier
+                        .weight(1f)
+                        .terminalRow(
+                            onClick = { CalendarRepository.openCalendarApp(context) },
+                            onLongClick = { month = YearMonth.now() },
+                        ),
                 )
+                TText(">>", modifier = Modifier.clickable { month = month.plusMonths(1) }.padding(horizontal = 8.dp, vertical = 4.dp))
             }
-        }
-        val offset = (month.atDay(1).dayOfWeek.value - firstDow.value + 7) % 7
-        val cells: List<Int?> = List(offset) { null } + (1..month.lengthOfMonth()).toList()
-        val isThisMonth = month == YearMonth.from(today)
-        cells.chunked(7).forEach { week ->
-            Row {
+
+            val firstDow = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+            Row(Modifier.padding(top = 4.dp)) {
                 repeat(7) { i ->
-                    val day = week.getOrNull(i)
-                    Box(Modifier.weight(1f).padding(1.dp), contentAlignment = Alignment.Center) {
-                        if (day != null) {
-                            val isToday = isThisMonth && day == today.dayOfMonth
-                            val hasEvents = day in eventDays
-                            TText(
-                                "%2d".format(day),
-                                color = when {
-                                    isToday -> t.bg
-                                    hasEvents -> t.fg
-                                    else -> t.dim.copy(alpha = 0.45f)
-                                },
-                                glow = hasEvents && !isToday,
-                                modifier = (if (isToday) Modifier.background(t.fg) else Modifier)
-                                    .padding(horizontal = 4.dp),
-                            )
+                    TText(
+                        firstDow.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
+                            .take(2).uppercase(),
+                        modifier = Modifier.weight(1f),
+                        align = TextAlign.Center,
+                        size = 16.sp,
+                        color = t.faint,
+                    )
+                }
+            }
+            val offset = (month.atDay(1).dayOfWeek.value - firstDow.value + 7) % 7
+            val cells: List<Int?> = List(offset) { null } + (1..month.lengthOfMonth()).toList()
+            val isThisMonth = month == YearMonth.from(today)
+            cells.chunked(7).forEach { week ->
+                Row {
+                    repeat(7) { i ->
+                        val day = week.getOrNull(i)
+                        Box(Modifier.weight(1f).padding(1.dp), contentAlignment = Alignment.Center) {
+                            if (day != null) {
+                                val isToday = isThisMonth && day == today.dayOfMonth
+                                val hasEvents = day in eventDays
+                                TText(
+                                    "%2d".format(day),
+                                    color = when {
+                                        isToday -> t.bg
+                                        hasEvents -> t.fg
+                                        else -> t.dim.copy(alpha = 0.45f)
+                                    },
+                                    glow = hasEvents && !isToday,
+                                    modifier = (if (isToday) Modifier.background(t.fg) else Modifier)
+                                        .padding(horizontal = 4.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        if (settings.showEvents) {
-            TRule()
+        if (showEvents) {
+            if (!compact) TRule()
             when {
                 !hasPermission -> TButton("GRANT CALENDAR ACCESS") {
                     permission.launch(Manifest.permission.READ_CALENDAR)
@@ -346,8 +351,8 @@ private fun CalendarPanel(settings: LauncherSettings) {
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Calendar colour tag, so events from several calendars can be told apart.
-                        TText("█", color = Color(e.color).copy(alpha = 1f), glow = false)
+                        // Tag in the calendar's colour, so events from several calendars can be told apart.
+                        TText("█", color = if (settings.calendarColorTags) Color(e.color).copy(alpha = 1f) else t.fg, glow = !settings.calendarColorTags)
                         TText(" " + describeEvent(e, today, settings.use24h), maxLines = 1)
                     }
                 }

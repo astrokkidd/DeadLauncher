@@ -28,6 +28,10 @@ data class LauncherSettings(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val showEvents: Boolean = true,
+    /** HOME calendar shows only the upcoming events, without the month grid. */
+    val calendarCompact: Boolean = false,
+    /** Event tags in each calendar's own colour (false: in the text colour). */
+    val calendarColorTags: Boolean = true,
     /** Calendar ids left off the home screen (new calendars show up by default). */
     val hiddenCalendars: Set<Long> = emptySet(),
     val username: String = "user",
@@ -104,6 +108,8 @@ class SettingsStore(context: Context) {
             latitude = prefs.getString(K_LAT, null)?.toDoubleOrNull(),
             longitude = prefs.getString(K_LON, null)?.toDoubleOrNull(),
             showEvents = prefs.getBoolean(K_EVENTS, d.showEvents),
+            calendarCompact = prefs.getBoolean(K_CAL_COMPACT, d.calendarCompact),
+            calendarColorTags = prefs.getBoolean(K_CAL_COLORS, d.calendarColorTags),
             hiddenCalendars = prefs.getString(K_HIDDEN_CALS, null)
                 ?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet(),
             username = prefs.getString(K_USER, null) ?: d.username,
@@ -130,6 +136,8 @@ class SettingsStore(context: Context) {
         putString(K_LAT, s.latitude?.toString())
         putString(K_LON, s.longitude?.toString())
         putBoolean(K_EVENTS, s.showEvents)
+        putBoolean(K_CAL_COMPACT, s.calendarCompact)
+        putBoolean(K_CAL_COLORS, s.calendarColorTags)
         putString(K_HIDDEN_CALS, s.hiddenCalendars.joinToString(","))
         putString(K_USER, s.username)
         putString(K_FAVORITES, s.favorites.joinToString("\n"))
@@ -156,6 +164,8 @@ class SettingsStore(context: Context) {
         const val K_LAT = "latitude"
         const val K_LON = "longitude"
         const val K_EVENTS = "show_events"
+        const val K_CAL_COMPACT = "calendar_compact"
+        const val K_CAL_COLORS = "calendar_color_tags"
         const val K_HIDDEN_CALS = "hidden_calendars"
         const val K_USER = "username"
         const val K_FAVORITES = "favorites"
