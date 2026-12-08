@@ -40,6 +40,8 @@ data class LauncherSettings(
     val widgets: List<HomeWidget> = HomeWidget.DEFAULT,
     /** SYS panels the user has folded shut, by id. */
     val collapsedPanels: Set<String> = emptySet(),
+    /** Package the MUSIC widget controls, or null for whatever is (or was last) playing. */
+    val musicApp: String? = null,
     val favorites: List<String> = emptyList(),
 )
 
@@ -117,6 +119,7 @@ class SettingsStore(context: Context) {
                 ?.split('\n')?.filter { it.isNotBlank() } ?: emptyList(),
             widgets = HomeWidget.parse(prefs.getString(K_WIDGETS, null)),
             collapsedPanels = prefs.getStringSet(K_COLLAPSED, null)?.toSet() ?: emptySet(),
+            musicApp = prefs.getString(K_MUSIC_APP, null),
         )
     }
 
@@ -143,6 +146,7 @@ class SettingsStore(context: Context) {
         putString(K_FAVORITES, s.favorites.joinToString("\n"))
         putString(K_WIDGETS, s.widgets.joinToString(",") { it.name })
         putStringSet(K_COLLAPSED, s.collapsedPanels)
+        putString(K_MUSIC_APP, s.musicApp)
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
@@ -171,5 +175,6 @@ class SettingsStore(context: Context) {
         const val K_FAVORITES = "favorites"
         const val K_WIDGETS = "home_widgets"
         const val K_COLLAPSED = "collapsed_panels"
+        const val K_MUSIC_APP = "music_app"
     }
 }

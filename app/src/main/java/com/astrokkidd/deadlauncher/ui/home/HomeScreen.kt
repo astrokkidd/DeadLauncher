@@ -95,6 +95,7 @@ fun HomeScreen(onNavigate: (Int) -> Unit) {
                     HomeWidget.CALENDAR -> CalendarPanel(settings)
                     HomeWidget.FAVORITES -> FavoritesPanel(settings)
                     HomeWidget.BATTERY -> BatteryPanel()
+                    HomeWidget.MUSIC -> MusicPanel(settings)
                 }
             }
         }

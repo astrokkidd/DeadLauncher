@@ -7,6 +7,7 @@ enum class HomeWidget(val label: String, val description: String) {
     CALENDAR("CALENDAR", "MONTH GRID AND UPCOMING EVENTS"),
     FAVORITES("FAVORITES", "YOUR PINNED APPS"),
     BATTERY("POWER", "BATTERY LEVEL AND CHARGING STATE"),
+    MUSIC("MUSIC", "PLAY, PAUSE AND SKIP FOR YOUR MUSIC APP"),
     ;
 
     companion object {

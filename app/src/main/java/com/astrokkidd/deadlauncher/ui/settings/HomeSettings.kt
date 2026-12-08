@@ -4,6 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.astrokkidd.deadlauncher.music.Music
+import com.astrokkidd.deadlauncher.ui.components.TChoice
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -52,4 +60,55 @@ fun HomeScreenSection(settings: LauncherSettings) {
 
         TButton("RESET LAYOUT") { store.update { it.copy(widgets = HomeWidget.DEFAULT) } }
     }
+}
+
+/** SYS > MUSIC: which app the MUSIC widget drives, and the optional access that shows the track. */
+@Composable
+fun MusicSection(settings: LauncherSettings) = SettingsPanel("MUSIC") {
+    MusicControls(settings)
+}
+
+@Composable
+private fun MusicControls(settings: LauncherSettings) {
+    val app = LauncherApp.instance
+    val context = LocalContext.current
+    val t = LocalTerminal.current
+    var access by remember { mutableStateOf(Music.hasAccess(context)) }
+    val apps = remember { Music.apps(context) }
+    LifecycleResumeEffect(Unit) {
+        access = Music.hasAccess(context)
+        onPauseOrDispose { }
+    }
+
+    if (HomeWidget.MUSIC !in settings.widgets) {
+        TText("> THE MUSIC WIDGET IS NOT ON HOME. ADD IT UNDER HOME SCREEN.", size = 16.sp, color = t.alert)
+    }
+    TLabel("CONTROLS")
+    // null = whatever is playing, or played last.
+    val options: List<String?> = listOf<String?>(null) + apps.map { it.pkg }
+    TChoice(options, settings.musicApp, { pkg -> pkg?.let { p -> apps.first { it.pkg == p }.label.uppercase() } ?: "LAST PLAYED" }) { pkg ->
+        app.settings.update { it.copy(musicApp = pkg) }
+        // Like the clock and calendar, an app opened from HOME starts unlocked.
+        if (pkg != null) app.security.setUnlocked(pkg, true)
+    }
+    TText(
+        if (settings.musicApp == null) "> BUTTONS GO TO WHATEVER IS PLAYING, OR PLAYED LAST."
+        else "> BUTTONS GO TO THIS APP. PLAY RESUMES IT EVEN WHEN IT'S CLOSED.",
+        size = 16.sp,
+        color = t.dim,
+    )
+    if (apps.isEmpty()) TText("> NO MUSIC APPS FOUND.", size = 16.sp, color = t.faint)
+
+    TText(
+        "> TRACK NAME + PROGRESS: ${if (access) "ON" else "OFF"}",
+        color = if (access) t.dim else t.fg,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+    TText(
+        "> NEEDS 'NOTIFICATION ACCESS', ANDROID'S ONLY WAY TO READ WHAT'S PLAYING. " +
+            "DEAD LAUNCHER USES IT FOR THAT ALONE AND READS NO NOTIFICATIONS.",
+        size = 16.sp,
+        color = t.faint,
+    )
+    TButton(if (access) "MANAGE ACCESS" else "TURN ON ACCESS") { Music.openAccessSettings(context) }
 }

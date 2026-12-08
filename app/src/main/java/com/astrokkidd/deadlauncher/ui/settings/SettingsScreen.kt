@@ -74,6 +74,7 @@ fun SettingsScreen(isActive: Boolean, onBack: () -> Unit) {
         }
         DisplaySection(settings)
         HomeScreenSection(settings)
+        MusicSection(settings)
         WeatherSection(settings)
         CalendarSection(settings)
         LauncherSection()

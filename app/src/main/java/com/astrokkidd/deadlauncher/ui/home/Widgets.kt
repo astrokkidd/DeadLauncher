@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
 
 /** Wall-clock millis, refreshed every [periodMs] while the launcher is visible. */
 @Composable
-private fun rememberTicker(periodMs: Long): Long {
+internal fun rememberTicker(periodMs: Long): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, periodMs) {
@@ -44,7 +44,7 @@ private fun rememberTicker(periodMs: Long): Long {
 }
 
 /** `[██████░░░░]` progress bar. */
-private fun bar(fraction: Float, cells: Int = 20): String {
+internal fun bar(fraction: Float, cells: Int = 20): String {
     val filled = (fraction.coerceIn(0f, 1f) * cells).toInt()
     return "[" + "█".repeat(filled) + "░".repeat(cells - filled) + "]"
 }
